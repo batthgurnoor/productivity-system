@@ -15,10 +15,10 @@ function localYmd(d: Date): string {
   return `${y}-${m}-${day}`
 }
 
-function defaultRange(): { from: string; to: string } {
+function lastDays(days: number): { from: string; to: string } {
   const to = new Date()
   const from = new Date(to)
-  from.setDate(from.getDate() - 29)
+  from.setDate(from.getDate() - (days - 1))
   return { from: localYmd(from), to: localYmd(to) }
 }
 
@@ -31,9 +31,7 @@ function formatShortDate(iso: string): string {
 export default function AnalyticsPage() {
   const { logout } = useAuth()
   const nav = useNavigate()
-  const initial = useMemo(() => defaultRange(), [])
-  const [from, setFrom] = useState(initial.from)
-  const [to, setTo] = useState(initial.to)
+  const [range, setRange] = useState(() => lastDays(30))
   const [data, setData] = useState<AnalyticsSummary | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -42,7 +40,7 @@ export default function AnalyticsPage() {
     setError(null)
     setLoading(true)
     try {
-      setData(await api.analyticsSummary({ from, to }))
+      setData(await api.analyticsSummary(range))
     } catch (err) {
       if (err instanceof ApiError && isAuthRequiredFailure(err.status)) {
         logout()
@@ -54,7 +52,7 @@ export default function AnalyticsPage() {
     } finally {
       setLoading(false)
     }
-  }, [from, to, logout, nav])
+  }, [range, logout, nav])
 
   useEffect(() => {
     void load()
@@ -75,16 +73,28 @@ export default function AnalyticsPage() {
             <div>
               <h2 className="text-xl font-semibold tracking-tight">Date range</h2>
               <p className="mt-1 text-sm text-slate-400">
-                Stats use your browser’s local calendar for defaults; the server uses its own timezone for bucketing.
+                Presets include today in your local calendar. The server groups results in its own timezone.
               </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {[7, 30, 90].map((days) => (
+                  <button
+                    key={days}
+                    type="button"
+                    onClick={() => setRange(lastDays(days))}
+                    className="rounded-lg border border-slate-700/80 px-3 py-2 text-sm text-slate-100 hover:border-indigo-400 hover:bg-indigo-500/10 focus-visible:outline-indigo-400"
+                  >
+                    Last {days} days
+                  </button>
+                ))}
+              </div>
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <label className="flex flex-col gap-1 text-sm">
                 <span className="text-slate-400">From</span>
                 <input
                   type="date"
-                  value={from}
-                  onChange={(e) => setFrom(e.target.value)}
+                  value={range.from}
+                  onChange={(e) => setRange({ ...range, from: e.target.value })}
                   className="rounded-lg border border-slate-700/80 bg-slate-950/70 px-2 py-2 text-slate-100 outline-none focus:border-indigo-400/70 [color-scheme:dark]"
                 />
               </label>
@@ -92,8 +102,8 @@ export default function AnalyticsPage() {
                 <span className="text-slate-400">To</span>
                 <input
                   type="date"
-                  value={to}
-                  onChange={(e) => setTo(e.target.value)}
+                  value={range.to}
+                  onChange={(e) => setRange({ ...range, to: e.target.value })}
                   className="rounded-lg border border-slate-700/80 bg-slate-950/70 px-2 py-2 text-slate-100 outline-none focus:border-indigo-400/70 [color-scheme:dark]"
                 />
               </label>
